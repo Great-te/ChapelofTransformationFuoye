@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Trash2, LogOut, Image, FileText, CalendarDays, Upload, Users, MapPin, Clock, Link, Settings, Pencil, Plus, Save, RefreshCw, Mail } from "lucide-react";
+import { Trash2, LogOut, Image, FileText, CalendarDays, Upload, Users, MapPin, Clock, Link, Settings, Pencil, Plus, Save, RefreshCw, Mail, Eye, EyeOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import ChapelLoader from "@/components/ui/chapel-loader";
 
@@ -20,6 +20,7 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>("site");
   const { toast } = useToast();
@@ -96,7 +97,12 @@ const AdminDashboard = () => {
           <CardContent>
             <form onSubmit={handleLogin} className="space-y-4">
               <Input type="email" placeholder="Authorised administrator email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-              <Input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <div className="relative">
+                <Input type={showPassword ? "text" : "password"} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="pr-10" required />
+                <button type="button" onClick={() => setShowPassword((visible) => !visible)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label={showPassword ? "Hide password" : "Show password"}>
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               <Button type="submit" className="w-full" disabled={authLoading}>
                 {authLoading ? <ChapelLoader compact label="" className="mr-2" /> : null}Sign In
               </Button>
