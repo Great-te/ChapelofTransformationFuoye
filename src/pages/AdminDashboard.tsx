@@ -53,7 +53,9 @@ const AdminDashboard = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const identifier = email.trim();
+    const credentials = identifier.includes("@") ? { email: identifier, password } : { phone: identifier, password };
+    const { error } = await supabase.auth.signInWithPassword(credentials);
     if (error) toast({ title: "Login failed", description: error.message, variant: "destructive" });
     setAuthLoading(false);
   };
@@ -82,7 +84,7 @@ const AdminDashboard = () => {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleLogin} className="space-y-4">
-              <Input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <Input type="text" placeholder="Email address or admin phone number" value={email} onChange={(e) => setEmail(e.target.value)} required />
               <Input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
               <Button type="submit" className="w-full" disabled={authLoading}>
                 {authLoading ? <ChapelLoader compact label="" className="mr-2" /> : null}Sign In
@@ -865,28 +867,70 @@ const ContactTab = () => {
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [notificationEmail, setNotificationEmail] = useState("");
+  const [savingEmail, setSavingEmail] = useState(false);
+  const { toast } = useToast();
 
   const fetchSubmissions = async () => {
     setLoadingMessages(true);
     setLoadError("");
     const { data, error } = await supabase.functions.invoke("contact-messages", { body: { action: "list" } });
-    if (error) {
-      setLoadError("Could not load messages. Confirm this account has admin access.");
+    if (error || data?.error) {
+      setLoadError(data?.error || "Could not load messages. Confirm this account has admin access.");
       setLoadingMessages(false);
       return;
     }
     setSubmissions(data?.submissions || []);
+    setNotificationEmail(data?.notificationEmail || "");
     setLoadingMessages(false);
   };
 
   useEffect(() => { void fetchSubmissions(); }, []);
 
+  const saveNotificationEmail = async () => {
+    setSavingEmail(true);
+    const { data, error } = await supabase.functions.invoke("contact-messages", {
+      body: { action: "save-notification-email", email: notificationEmail.trim() },
+    });
+    if (error || data?.error) {
+      toast({ title: "Could not save email", description: data?.error || error?.message, variant: "destructive" });
+    } else {
+      toast({ title: "Notification email updated" });
+    }
+    setSavingEmail(false);
+  };
+
+  const deleteMessage = async (id: string) => {
+    if (!window.confirm("Permanently delete this message? This cannot be undone.")) return;
+    const { data, error } = await supabase.functions.invoke("contact-messages", {
+      body: { action: "delete", id },
+    });
+    if (error || data?.error) {
+      toast({ title: "Could not delete message", description: data?.error || error?.message, variant: "destructive" });
+      return;
+    }
+    setSubmissions((items) => items.filter((item) => item.id !== id));
+    toast({ title: "Message deleted" });
+  };
+
   return (
     <div className="space-y-4">
+      <Card>
+        <CardHeader><CardTitle className="text-base">Message notification email</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">Choose any valid Gmail or other email address to receive new website messages. Resend must be configured and authorised to deliver to that address.</p>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Input type="email" placeholder="notification@example.com" value={notificationEmail} onChange={(e) => setNotificationEmail(e.target.value)} />
+            <Button onClick={() => void saveNotificationEmail()} disabled={savingEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notificationEmail.trim())}>
+              {savingEmail ? "Saving..." : "Save email"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-serif font-semibold text-primary">Contact messages</h2>
-          <p className="text-sm text-muted-foreground">Messages are saved here. Email forwarding is not active yet.</p>
+          <p className="text-sm text-muted-foreground">Read and delete messages submitted through the website.</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void fetchSubmissions()} disabled={loadingMessages} aria-label="Refresh messages">
           <RefreshCw className="mr-2 h-4 w-4" />Refresh
@@ -907,9 +951,14 @@ const ContactTab = () => {
                     <p className="font-semibold">{submission.name}</p>
                     <a className="text-sm text-primary hover:underline" href={`mailto:${submission.email}`}>{submission.email}</a>
                   </div>
-                  <time className="text-xs text-muted-foreground" dateTime={submission.created_at}>
-                    {new Date(submission.created_at).toLocaleString()}
-                  </time>
+                  <div className="flex items-center gap-3">
+                    <time className="text-xs text-muted-foreground" dateTime={submission.created_at}>
+                      {new Date(submission.created_at).toLocaleString()}
+                    </time>
+                    <Button variant="destructive" size="sm" onClick={() => void deleteMessage(submission.id)}>
+                      <Trash2 className="h-4 w-4 mr-1" />Delete
+                    </Button>
+                  </div>
                 </div>
                 <p className="mt-3 whitespace-pre-wrap break-words text-sm text-foreground">{submission.message}</p>
               </CardContent>
