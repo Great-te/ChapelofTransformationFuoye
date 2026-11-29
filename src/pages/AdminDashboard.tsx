@@ -336,6 +336,11 @@ const ServiceTimesTab = () => {
   const [time, setTime] = useState("");
   const [desc, setDesc] = useState("");
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDay, setEditDay] = useState("");
+  const [editTime, setEditTime] = useState("");
+  const [editDesc, setEditDesc] = useState("");
   const { toast } = useToast();
 
   useEffect(() => { fetchServices(); }, []);
@@ -354,10 +359,15 @@ const ServiceTimesTab = () => {
     setSaving(false);
   };
 
+  const saveService = async (id: string) => {
+    const { error } = await supabase.from("service_times").update({ title: editTitle.trim(), day: editDay.trim(), time: editTime.trim(), description: editDesc.trim() }).eq("id", id);
+    if (error) { toast({ title: "Could not update service", description: error.message, variant: "destructive" }); return; }
+    setEditingId(null); toast({ title: "Service updated" }); await fetchServices();
+  };
   const deleteService = async (id: string) => {
-    await supabase.from("service_times").delete().eq("id", id);
-    toast({ title: "Service time removed" });
-    fetchServices();
+    const { error } = await supabase.from("service_times").delete().eq("id", id);
+    if (error) { toast({ title: "Could not remove service", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Service time removed" }); fetchServices();
   };
 
   return (
@@ -382,13 +392,20 @@ const ServiceTimesTab = () => {
         {services.map((s) => (
           <Card key={s.id}>
             <CardContent className="p-3 flex items-center justify-between">
-              <div>
-                <p className="font-semibold text-sm">{s.title}</p>
-                <p className="text-xs text-muted-foreground">{s.day} • {s.time}</p>
+              <div className="flex-1 min-w-0">
+                {editingId === s.id ? (
+                  <div className="space-y-2">
+                    <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Title" />
+                    <div className="grid grid-cols-2 gap-2"><Input value={editDay} onChange={(e) => setEditDay(e.target.value)} placeholder="Day" /><Input value={editTime} onChange={(e) => setEditTime(e.target.value)} placeholder="Time" /></div>
+                    <Input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} placeholder="Description" />
+                    <div className="flex gap-2"><Button size="sm" onClick={() => saveService(s.id)}><Save className="h-3.5 w-3.5 mr-1" />Save</Button><Button size="sm" variant="outline" onClick={() => setEditingId(null)}>Cancel</Button></div>
+                  </div>
+                ) : <><p className="font-semibold text-sm">{s.title}</p><p className="text-xs text-muted-foreground">{s.day} • {s.time}</p><p className="text-xs text-muted-foreground">{s.description}</p></>}
               </div>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteService(s.id)}>
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+              <div className="flex">
+                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingId(s.id); setEditTitle(s.title); setEditDay(s.day); setEditTime(s.time); setEditDesc(s.description || ""); }}><Pencil className="h-3.5 w-3.5" /></Button>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteService(s.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+              </div>
             </CardContent>
           </Card>
         ))}
