@@ -766,6 +766,11 @@ const EventsTab = () => {
   const [location, setLocation] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editLocation, setEditLocation] = useState("");
   const { toast } = useToast();
 
   useEffect(() => { fetchEvents(); }, []);
@@ -794,10 +799,15 @@ const EventsTab = () => {
     setSaving(false);
   };
 
+  const saveEvent = async (id: string) => {
+    const { error } = await supabase.from("events").update({ title: editTitle.trim(), description: editDescription.trim() || null, event_date: editDate ? new Date(editDate).toISOString() : null, location: editLocation.trim() || null }).eq("id", id);
+    if (error) { toast({ title: "Could not update event", description: error.message, variant: "destructive" }); return; }
+    setEditingId(null); toast({ title: "Event updated" }); await fetchEvents();
+  };
   const deleteEvent = async (id: string) => {
-    await supabase.from("events").delete().eq("id", id);
-    toast({ title: "Event deleted" });
-    fetchEvents();
+    const { error } = await supabase.from("events").delete().eq("id", id);
+    if (error) { toast({ title: "Could not delete event", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Event deleted" }); fetchEvents();
   };
 
   return (
@@ -826,11 +836,12 @@ const EventsTab = () => {
         {events.map((event) => (
           <Card key={event.id}>
             <CardContent className="p-3 flex items-center justify-between">
-              <div className="min-w-0">
-                <p className="font-semibold text-sm">{event.title}</p>
-                <p className="text-xs text-muted-foreground">{event.event_date ? new Date(event.event_date).toLocaleDateString() : "No date"} • {event.location || "No location"}</p>
+              <div className="flex-1 min-w-0">
+                {editingId === event.id ? (
+                  <div className="space-y-2"><Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Title" /><Textarea value={editDescription} onChange={(e) => setEditDescription(e.target.value)} placeholder="Description" /><Input type="datetime-local" value={editDate} onChange={(e) => setEditDate(e.target.value)} /><Input value={editLocation} onChange={(e) => setEditLocation(e.target.value)} placeholder="Location" /><div className="flex gap-2"><Button size="sm" onClick={() => saveEvent(event.id)}><Save className="h-3.5 w-3.5 mr-1" />Save</Button><Button size="sm" variant="outline" onClick={() => setEditingId(null)}>Cancel</Button></div></div>
+                ) : <><p className="font-semibold text-sm">{event.title}</p><p className="text-xs text-muted-foreground">{event.event_date ? new Date(event.event_date).toLocaleDateString() : "No date"} • {event.location || "No location"}</p><p className="text-xs text-muted-foreground">{event.description}</p></>}
               </div>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0" onClick={() => deleteEvent(event.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+              <div className="flex shrink-0"><Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingId(event.id); setEditTitle(event.title); setEditDescription(event.description || ""); setEditDate(event.event_date ? new Date(event.event_date).toISOString().slice(0,16) : ""); setEditLocation(event.location || ""); }}><Pencil className="h-3.5 w-3.5" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteEvent(event.id)}><Trash2 className="h-3.5 w-3.5" /></Button></div>
             </CardContent>
           </Card>
         ))}
