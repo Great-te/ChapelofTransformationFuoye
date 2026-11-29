@@ -877,14 +877,16 @@ const EventsTab = () => {
 const ContactTab = () => {
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState("");
+  const { toast } = useToast();
 
   const fetchSubmissions = async () => {
     setLoadingMessages(true);
     setLoadError("");
     const { data, error } = await supabase.functions.invoke("contact-messages", { body: { action: "list" } });
-    if (error) {
-      setLoadError("Could not load messages. Confirm this account has admin access.");
+    if (error || data?.error) {
+      setLoadError(data?.error || "Could not load messages. Confirm this account has admin access.");
       setLoadingMessages(false);
       return;
     }
@@ -894,12 +896,32 @@ const ContactTab = () => {
 
   useEffect(() => { void fetchSubmissions(); }, []);
 
+  const deleteMessage = async (id: string) => {
+    if (!window.confirm("Delete this contact message permanently?")) return;
+    setDeletingId(id);
+    const { data, error } = await supabase.functions.invoke("contact-messages", {
+      body: { action: "delete", id },
+    });
+    if (error || data?.error) {
+      toast({
+        title: "Message not deleted",
+        description: data?.error || error?.message || "Please try again.",
+        variant: "destructive",
+      });
+      setDeletingId(null);
+      return;
+    }
+    setSubmissions((current) => current.filter((item) => item.id !== id));
+    toast({ title: "Message deleted successfully" });
+    setDeletingId(null);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-serif font-semibold text-primary">Contact messages</h2>
-          <p className="text-sm text-muted-foreground">Messages are saved here. Email forwarding is not active yet.</p>
+          <p className="text-sm text-muted-foreground">Review and delete messages submitted through the website.</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void fetchSubmissions()} disabled={loadingMessages} aria-label="Refresh messages">
           <RefreshCw className="mr-2 h-4 w-4" />Refresh
@@ -920,9 +942,20 @@ const ContactTab = () => {
                     <p className="font-semibold">{submission.name}</p>
                     <a className="text-sm text-primary hover:underline" href={`mailto:${submission.email}`}>{submission.email}</a>
                   </div>
-                  <time className="text-xs text-muted-foreground" dateTime={submission.created_at}>
-                    {new Date(submission.created_at).toLocaleString()}
-                  </time>
+                  <div className="flex items-center gap-3">
+                    <time className="text-xs text-muted-foreground" dateTime={submission.created_at}>
+                      {new Date(submission.created_at).toLocaleString()}
+                    </time>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => void deleteMessage(submission.id)}
+                      disabled={deletingId === submission.id}
+                    >
+                      <Trash2 className="mr-1 h-4 w-4" />
+                      {deletingId === submission.id ? "Deleting..." : "Delete"}
+                    </Button>
+                  </div>
                 </div>
                 <p className="mt-3 whitespace-pre-wrap break-words text-sm text-foreground">{submission.message}</p>
               </CardContent>
