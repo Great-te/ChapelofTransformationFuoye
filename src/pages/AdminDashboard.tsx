@@ -14,6 +14,7 @@ type TabKey = "site" | "leadership" | "services" | "gallery" | "materials" | "br
 
 const AdminDashboard = () => {
   const [session, setSession] = useState<any>(null);
+  const [adminAccess, setAdminAccess] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,14 +24,24 @@ const AdminDashboard = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
+    let active = true;
+    const applySession = async (nextSession: any) => {
+      if (!active) return;
+      setSession(nextSession);
+      if (!nextSession) {
+        setAdminAccess(false);
+        setLoading(false);
+        return;
+      }
+      const { data, error } = await supabase.from("user_roles").select("role")
+        .eq("user_id", nextSession.user.id).eq("role", "admin").maybeSingle();
+      if (!active) return;
+      setAdminAccess(!error && !!data);
       setLoading(false);
-    });
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
+    };
+    supabase.auth.getSession().then(({ data }) => applySession(data.session));
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => { void applySession(nextSession); });
+    return () => { active = false; authListener.subscription.unsubscribe(); };
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -76,6 +87,15 @@ const AdminDashboard = () => {
       </div>
     );
   }
+
+  if (adminAccess === null) return <div className="min-h-screen flex items-center justify-center"><ChapelLoader label="Checking administrator access" /></div>;
+  if (!adminAccess) return (
+    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+      <Card className="w-full max-w-md"><CardHeader><CardTitle className="text-primary">Administrator access required</CardTitle></CardHeader>
+        <CardContent className="space-y-4"><p className="text-sm text-muted-foreground">This account is signed in but does not have the Chapel administrator role. Sign out and use an authorised admin account.</p><Button className="w-full" onClick={handleLogout}>Sign out</Button></CardContent>
+      </Card>
+    </div>
+  );
 
   const tabs: { key: TabKey; label: string; icon: any }[] = [
     { key: "site", label: "Site Text", icon: Settings },
@@ -348,46 +368,71 @@ const ServiceTimesTab = () => {
 const GalleryTab = () => {
   const [images, setImages] = useState<any[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
   const { toast } = useToast();
 
   useEffect(() => { fetchImages(); }, []);
   const fetchImages = async () => {
-    const { data } = await supabase.from("gallery_images").select("*").order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("gallery_images").select("*").order("created_at", { ascending: false });
+    if (error) toast({ title: "Could not load gallery", description: error.message, variant: "destructive" });
     if (data) setImages(data);
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
+    if (!files.length) return;
     setUploading(true);
     let successCount = 0;
-    let failCount = 0;
     const errors: string[] = [];
-
-    for (const file of files) {
-      const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${file.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
-      const { error: upErr } = await supabase.storage.from("gallery").upload(fileName, file);
-      if (upErr) { failCount++; errors.push(`${file.name}: ${upErr.message}`); continue; }
-      const { data: urlData } = supabase.storage.from("gallery").getPublicUrl(fileName);
-      const { error: insErr } = await supabase.from("gallery_images").insert({
-        title: file.name.replace(/\.[^/.]+$/, "").substring(0, 100),
-        image_url: urlData.publicUrl,
-      });
-      if (insErr) { failCount++; errors.push(`${file.name}: ${insErr.message}`); continue; }
-      successCount++;
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData.user) throw new Error("Your session has expired. Sign in again.");
+      const { data: role, error: roleError } = await supabase.from("user_roles").select("role")
+        .eq("user_id", authData.user.id).eq("role", "admin").maybeSingle();
+      if (roleError || !role) throw new Error("This account does not have administrator upload permission.");
+      for (const file of files) {
+        if (!file.type.startsWith("image/")) { errors.push(`${file.name}: Select an image file.`); continue; }
+        if (file.size > 10 * 1024 * 1024) { errors.push(`${file.name}: Maximum image size is 10 MB.`); continue; }
+        const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
+        const fileName = `gallery/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;
+        const { data: uploaded, error: upErr } = await supabase.storage.from("gallery").upload(fileName, file, { contentType: file.type, upsert: false });
+        if (upErr) { errors.push(`${file.name}: ${upErr.message}`); continue; }
+        const { data: urlData } = supabase.storage.from("gallery").getPublicUrl(uploaded.path);
+        const { error: insErr } = await supabase.from("gallery_images").insert({
+          title: file.name.replace(/\.[^/.]+$/, "").substring(0, 100), image_url: urlData.publicUrl,
+        });
+        if (insErr) {
+          await supabase.storage.from("gallery").remove([uploaded.path]);
+          errors.push(`${file.name}: Gallery record failed: ${insErr.message}`);
+          continue;
+        }
+        successCount++;
+      }
+      if (successCount) toast({ title: `${successCount} image${successCount > 1 ? "s" : ""} uploaded successfully.` });
+      if (errors.length) toast({ title: "Some images could not be uploaded", description: errors.join("; ").slice(0, 500), variant: "destructive" });
+      await fetchImages();
+    } catch (error: any) {
+      toast({ title: "Upload failed", description: error.message || "Please sign in again.", variant: "destructive" });
+    } finally {
+      setUploading(false);
+      e.target.value = "";
     }
+  };
 
-    if (successCount > 0) toast({ title: `${successCount} image${successCount > 1 ? "s" : ""} uploaded!` });
-    if (failCount > 0) toast({ title: `${failCount} failed`, description: errors.join("; ").slice(0, 300), variant: "destructive" });
+  const saveImageTitle = async (id: string) => {
+    const { error } = await supabase.from("gallery_images").update({ title: editingTitle.trim() }).eq("id", id);
+    if (error) { toast({ title: "Could not update image", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Image details updated" });
+    setEditingId(null);
     await fetchImages();
-    setUploading(false);
-    e.target.value = "";
   };
 
   const deleteImage = async (id: string) => {
-    await supabase.from("gallery_images").delete().eq("id", id);
+    const { error } = await supabase.from("gallery_images").delete().eq("id", id);
+    if (error) { toast({ title: "Could not delete image", description: error.message, variant: "destructive" }); return; }
     toast({ title: "Image deleted" });
-    fetchImages();
+    await fetchImages();
   };
 
   return (
@@ -395,6 +440,7 @@ const GalleryTab = () => {
       <Card>
         <CardHeader><CardTitle className="text-base">Upload Gallery Photos</CardTitle></CardHeader>
         <CardContent>
+          <p className="text-sm text-muted-foreground mb-3">Upload JPG, PNG, WebP or other image files up to 10 MB each. You can edit titles or remove images below.</p>
           <label htmlFor="admin-gallery-upload">
             <Button asChild variant="default" disabled={uploading} className="cursor-pointer">
               <span>{uploading ? <ChapelLoader compact label="" className="mr-2" /> : <Upload className="mr-2 h-4 w-4" />}{uploading ? "Uploading..." : "Upload Photos (select multiple)"}</span>
@@ -403,14 +449,23 @@ const GalleryTab = () => {
           <input id="admin-gallery-upload" type="file" accept="image/*" multiple className="hidden" onChange={handleUpload} disabled={uploading} />
         </CardContent>
       </Card>
-
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {images.map((img) => (
           <Card key={img.id} className="overflow-hidden">
             <div className="aspect-square overflow-hidden"><img src={img.image_url} alt={img.title} className="w-full h-full object-cover" /></div>
-            <CardContent className="p-2 flex justify-between items-center">
-              <span className="text-xs truncate flex-1">{img.title}</span>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteImage(img.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+            <CardContent className="p-2 space-y-2">
+              {editingId === img.id ? (
+                <div className="flex gap-1">
+                  <Input value={editingTitle} onChange={(e) => setEditingTitle(e.target.value)} className="h-8 text-xs" />
+                  <Button size="icon" className="h-8 w-8" onClick={() => saveImageTitle(img.id)}><Save className="h-3.5 w-3.5" /></Button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs truncate flex-1">{img.title}</span>
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingId(img.id); setEditingTitle(img.title || ""); }}><Pencil className="h-3.5 w-3.5" /></Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteImage(img.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         ))}
