@@ -21,10 +21,20 @@ function NavigationProgress() {
   }, [location.pathname, location.search, location.hash]);
 
   return (
-    <div
-      aria-hidden="true"
-      className={`navigation-progress ${visible ? "navigation-progress--active" : ""}`}
-    />
+    <>
+      <div
+        aria-hidden="true"
+        className={`navigation-progress ${visible ? "navigation-progress--active" : ""}`}
+      />
+      {visible && (
+        <div className="chapel-loading-screen" role="status" aria-label="Loading Chapel of Transformation">
+          <div className="chapel-loading-logo-wrap">
+            <img src="/favicon.png" alt="" className="chapel-loading-logo" />
+          </div>
+          <span className="chapel-loading-caption">Chapel of Transformation</span>
+        </div>
+      )}
+    </>
   );
 }
 
