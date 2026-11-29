@@ -689,6 +689,10 @@ const SocialsTab = () => {
   const [url, setUrl] = useState("");
   const [desc, setDesc] = useState("");
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editPlatform, setEditPlatform] = useState("");
+  const [editUrl, setEditUrl] = useState("");
+  const [editDesc, setEditDesc] = useState("");
   const { toast } = useToast();
 
   useEffect(() => { fetchLinks(); }, []);
@@ -707,10 +711,15 @@ const SocialsTab = () => {
     setSaving(false);
   };
 
+  const saveLink = async (id: string) => {
+    const { error } = await supabase.from("social_links").update({ platform: editPlatform.trim(), url: editUrl.trim(), description: editDesc.trim() }).eq("id", id);
+    if (error) { toast({ title: "Could not update link", description: error.message, variant: "destructive" }); return; }
+    setEditingId(null); toast({ title: "Social link updated" }); await fetchLinks();
+  };
   const deleteLink = async (id: string) => {
-    await supabase.from("social_links").delete().eq("id", id);
-    toast({ title: "Link removed" });
-    fetchLinks();
+    const { error } = await supabase.from("social_links").delete().eq("id", id);
+    if (error) { toast({ title: "Could not remove link", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Link removed" }); fetchLinks();
   };
 
   return (
@@ -734,11 +743,12 @@ const SocialsTab = () => {
         {links.map((l) => (
           <Card key={l.id}>
             <CardContent className="p-3 flex items-center justify-between">
-              <div className="min-w-0">
-                <p className="font-semibold text-sm">{l.platform}</p>
-                <p className="text-xs text-muted-foreground truncate">{l.url}</p>
+              <div className="flex-1 min-w-0">
+                {editingId === l.id ? (
+                  <div className="space-y-2"><Input value={editPlatform} onChange={(e) => setEditPlatform(e.target.value)} placeholder="Platform" /><Input value={editUrl} onChange={(e) => setEditUrl(e.target.value)} placeholder="URL" /><Input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} placeholder="Description" /><div className="flex gap-2"><Button size="sm" onClick={() => saveLink(l.id)}><Save className="h-3.5 w-3.5 mr-1" />Save</Button><Button size="sm" variant="outline" onClick={() => setEditingId(null)}>Cancel</Button></div></div>
+                ) : <><p className="font-semibold text-sm">{l.platform}</p><p className="text-xs text-muted-foreground truncate">{l.url}</p><p className="text-xs text-muted-foreground">{l.description}</p></>}
               </div>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0" onClick={() => deleteLink(l.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+              <div className="flex shrink-0"><Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingId(l.id); setEditPlatform(l.platform); setEditUrl(l.url); setEditDesc(l.description || ""); }}><Pencil className="h-3.5 w-3.5" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteLink(l.id)}><Trash2 className="h-3.5 w-3.5" /></Button></div>
             </CardContent>
           </Card>
         ))}
