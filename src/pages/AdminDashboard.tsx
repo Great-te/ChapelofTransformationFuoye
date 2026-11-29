@@ -167,8 +167,14 @@ const SiteTextTab = () => {
 
   const updateItem = async (id: string, value: string) => {
     setSaving(id);
-    await supabase.from("site_content").update({ value, updated_at: new Date().toISOString() }).eq("id", id);
-    toast({ title: "Saved!" });
+    const { error } = await supabase.from("site_content")
+      .update({ value, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) {
+      toast({ title: "Save failed", description: error.message, variant: "destructive" });
+    } else {
+      setItems((current) => current.map((item) => item.id === id ? { ...item, value } : item));
+      toast({ title: "Website content saved", description: "Your change has been stored." });
+    }
     setSaving(null);
   };
 
