@@ -1,11 +1,17 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { Resend } from "npm:resend@2.0.0";
 
 const jsonResponse = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character] ?? character);
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -47,7 +53,38 @@ Deno.serve(async (request) => {
       .select("id")
       .single();
     if (error) return jsonResponse({ error: "Could not save the message" }, 500);
-    return jsonResponse({ ok: true, id: data.id }, 201);
+
+    let emailSent = false;
+    const resendKey = Deno.env.get("RESEND_API_KEY");
+    if (resendKey) {
+      try {
+        const resend = new Resend(resendKey);
+        const { error: deliveryError } = await resend.emails.send({
+          from: "Chapel of Transformation <onboarding@resend.dev>",
+          to: ["greatenterprise05@gmail.com"],
+          reply_to: email,
+          subject: `New Chapel website message from ${name}`,
+          html: `
+            <div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;padding:24px;color:#172033">
+              <h2>New Chapel of Transformation message</h2>
+              <p><strong>Name:</strong> ${escapeHtml(name)}</p>
+              <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+              <h3>Message</h3>
+              <p style="white-space:pre-wrap">${escapeHtml(message)}</p>
+              <p style="color:#64748b;font-size:12px">Received through the Chapel of Transformation FUOYE website.</p>
+            </div>
+          `,
+        });
+        emailSent = !deliveryError;
+        if (deliveryError) console.error("Contact email delivery failed", deliveryError);
+      } catch (emailError) {
+        console.error("Contact email service request failed", emailError);
+      }
+    } else {
+      console.error("RESEND_API_KEY is not configured");
+    }
+
+    return jsonResponse({ ok: true, id: data.id, emailSent }, 201);
   }
 
   if (payload.action === "list") {
