@@ -33,7 +33,11 @@ const Contact = () => {
         toast({ title: "Message could not be sent", description: "Please try again in a moment.", variant: "destructive" });
         return;
       }
-      toast({ title: "Message received", description: "Thank you. The church team will review your message." });
+      if (data?.emailSent) {
+        toast({ title: "Message received", description: "Your message has been saved and emailed to the church team." });
+      } else {
+        toast({ title: "Message saved", description: "Your message is in the admin dashboard, but email forwarding is not configured yet. Please contact the church directly if urgent." });
+      }
       setFormData({ name: "", email: "", message: "" });
     } catch {
       toast({ title: "Message could not be sent", description: "Please try again in a moment.", variant: "destructive" });
