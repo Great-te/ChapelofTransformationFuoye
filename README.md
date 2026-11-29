@@ -72,3 +72,14 @@ Website contact submissions are stored in Supabase. Email notifications require 
 ## Deployment
 
 The website is deployed through Vercel. Pushes to the connected GitHub branch can trigger a new deployment according to the Vercel project settings. Flutter build artifacts are produced separately by GitHub Actions.
+
+
+## Administrator sign-in
+
+The dashboard accepts only these authorised email addresses:
+
+- greatmediaenterprise@gmail.com
+- okohgreatosebike@gmail.com
+- CotFuoye@gmail.com
+
+Phone-number sign-in is disabled. The CotFuoye@gmail.com account must first be created in Supabase Authentication and assigned the `admin` role in `public.user_roles`. Passwords are entered at sign-in and must never be committed to this repository.
