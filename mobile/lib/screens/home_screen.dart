@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../services/church_repository.dart';
 import '../theme/chapel_theme.dart';
 import '../widgets/section_heading.dart';
-import 'events_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
