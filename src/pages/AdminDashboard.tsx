@@ -600,9 +600,13 @@ const BranchesTab = () => {
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
   const [serviceTime, setServiceTime] = useState("");
-  const [phone, setPhone] = useState("");
   const [isMain, setIsMain] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editLocation, setEditLocation] = useState("");
+  const [editServiceTime, setEditServiceTime] = useState("");
+  const [editIsMain, setEditIsMain] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => { fetchBranches(); }, []);
@@ -614,17 +618,21 @@ const BranchesTab = () => {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    await supabase.from("branches").insert({ name, location, service_time: serviceTime, phone, is_main: isMain, display_order: branches.length + 1 });
-    toast({ title: "Branch added!" });
-    setName(""); setLocation(""); setServiceTime(""); setPhone(""); setIsMain(false);
-    fetchBranches();
+    const { error } = await supabase.from("branches").insert({ name, location, service_time: serviceTime, phone: null, is_main: isMain, display_order: branches.length + 1 });
+    if (error) toast({ title: "Could not add branch", description: error.message, variant: "destructive" });
+    else { toast({ title: "Branch added!" }); setName(""); setLocation(""); setServiceTime(""); setIsMain(false); await fetchBranches(); }
     setSaving(false);
   };
 
+  const saveBranch = async (id: string) => {
+    const { error } = await supabase.from("branches").update({ name: editName.trim(), location: editLocation.trim(), service_time: editServiceTime.trim(), is_main: editIsMain, phone: null }).eq("id", id);
+    if (error) { toast({ title: "Could not update branch", description: error.message, variant: "destructive" }); return; }
+    setEditingId(null); toast({ title: "Branch updated" }); await fetchBranches();
+  };
   const deleteBranch = async (id: string) => {
-    await supabase.from("branches").delete().eq("id", id);
-    toast({ title: "Branch removed" });
-    fetchBranches();
+    const { error } = await supabase.from("branches").delete().eq("id", id);
+    if (error) { toast({ title: "Could not remove branch", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Branch removed" }); fetchBranches();
   };
 
   return (
@@ -637,7 +645,6 @@ const BranchesTab = () => {
             <Input placeholder="Location" value={location} onChange={(e) => setLocation(e.target.value)} required />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input placeholder="Service time" value={serviceTime} onChange={(e) => setServiceTime(e.target.value)} />
-              <Input placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </div>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={isMain} onChange={(e) => setIsMain(e.target.checked)} /> Main campus
@@ -652,11 +659,21 @@ const BranchesTab = () => {
         {branches.map((b) => (
           <Card key={b.id}>
             <CardContent className="p-3 flex items-center justify-between">
-              <div>
-                <p className="font-semibold text-sm">{b.name} {b.is_main && <Badge variant="secondary" className="text-xs ml-2">Main</Badge>}</p>
-                <p className="text-xs text-muted-foreground">{b.location} • {b.service_time}</p>
+              <div className="flex-1 min-w-0">
+                {editingId === b.id ? (
+                  <div className="space-y-2">
+                    <Input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Branch name" />
+                    <Input value={editLocation} onChange={(e) => setEditLocation(e.target.value)} placeholder="Location" />
+                    <Input value={editServiceTime} onChange={(e) => setEditServiceTime(e.target.value)} placeholder="Service time" />
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editIsMain} onChange={(e) => setEditIsMain(e.target.checked)} /> Main campus</label>
+                    <div className="flex gap-2"><Button size="sm" onClick={() => saveBranch(b.id)}><Save className="h-3.5 w-3.5 mr-1" />Save</Button><Button size="sm" variant="outline" onClick={() => setEditingId(null)}>Cancel</Button></div>
+                  </div>
+                ) : <><p className="font-semibold text-sm">{b.name} {b.is_main && <Badge variant="secondary" className="text-xs ml-2">Main</Badge>}</p><p className="text-xs text-muted-foreground">{b.location} • {b.service_time}</p></>}
               </div>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteBranch(b.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+              <div className="flex">
+                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingId(b.id); setEditName(b.name); setEditLocation(b.location); setEditServiceTime(b.service_time || ""); setEditIsMain(!!b.is_main); }}><Pencil className="h-3.5 w-3.5" /></Button>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteBranch(b.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+              </div>
             </CardContent>
           </Card>
         ))}
