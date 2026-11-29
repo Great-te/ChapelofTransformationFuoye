@@ -24,25 +24,31 @@ const AdminDashboard = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    let active = true;
-    const applySession = async (nextSession: any) => {
-      if (!active) return;
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
-      if (!nextSession) {
-        setAdminAccess(false);
-        setLoading(false);
-        return;
-      }
-      const { data, error } = await supabase.from("user_roles").select("role")
-        .eq("user_id", nextSession.user.id).eq("role", "admin").maybeSingle();
-      if (!active) return;
-      setAdminAccess(!error && !!data);
       setLoading(false);
-    };
-    supabase.auth.getSession().then(({ data }) => applySession(data.session));
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => { void applySession(nextSession); });
-    return () => { active = false; authListener.subscription.unsubscribe(); };
+    });
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setLoading(false);
+    });
+    return () => authListener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!session) {
+      setAdminAccess(false);
+      return;
+    }
+    setAdminAccess(null);
+    supabase.from("user_roles").select("role")
+      .eq("user_id", session.user.id).eq("role", "admin").maybeSingle()
+      .then(({ data, error }) => {
+        if (active) setAdminAccess(!error && !!data);
+      });
+    return () => { active = false; };
+  }, [session?.user?.id]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
