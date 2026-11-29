@@ -93,7 +93,7 @@ Deno.serve(async (request) => {
   }
 
   const authorization = request.headers.get("Authorization");
-  const token = authorization?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return jsonResponse({ error: "Sign in as an admin" }, 401);
   const authClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
@@ -108,7 +108,7 @@ Deno.serve(async (request) => {
 
   if (payload.action === "save-notification-email") {
     const email = typeof payload.email === "string" ? payload.email.trim() : "";
-    if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return jsonResponse({ error: "Enter a valid email address" }, 400);
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)) return jsonResponse({ error: "Enter a valid email address" }, 400);
     const { error } = await adminClient.from("chapel_notification_settings")
       .upsert({ id: 1, email, updated_at: new Date().toISOString() }, { onConflict: "id" });
     if (error) return jsonResponse({ error: "Could not save notification email" }, 500);
