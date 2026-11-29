@@ -248,16 +248,16 @@ const LeadershipTab = () => {
     let imageUrl: string | null = null;
     if (imageFile) {
       const fileName = `leaders/${Date.now()}-${imageFile.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
-      const { error } = await supabase.storage.from("gallery").upload(fileName, imageFile);
-      if (!error) {
-        const { data: urlData } = supabase.storage.from("gallery").getPublicUrl(fileName);
-        imageUrl = urlData.publicUrl;
-      }
+      const { error } = await supabase.storage.from("gallery").upload(fileName, imageFile, { contentType: imageFile.type, upsert: false });
+      if (error) { toast({ title: "Leader photo upload failed", description: error.message, variant: "destructive" }); setSaving(false); return; }
+      const { data: urlData } = supabase.storage.from("gallery").getPublicUrl(fileName);
+      imageUrl = urlData.publicUrl;
     }
-    await supabase.from("leaders").insert({ name, position, description, image_url: imageUrl, display_order: leaders.length + 1 });
+    const { error } = await supabase.from("leaders").insert({ name, position, description, image_url: imageUrl, display_order: leaders.length + 1 });
+    if (error) { toast({ title: "Could not add leader", description: error.message, variant: "destructive" }); setSaving(false); return; }
     toast({ title: "Leader added!" });
     setName(""); setPosition(""); setDescription(""); setImageFile(null);
-    fetchLeaders();
+    await fetchLeaders();
     setSaving(false);
   };
 
@@ -547,12 +547,13 @@ const MaterialsTab = () => {
     setUploading(true);
     const fileName = `${category}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
     const ext = file.name.split(".").pop()?.toLowerCase() || "";
-    const { error } = await supabase.storage.from("materials").upload(fileName, file);
+    const { error } = await supabase.storage.from("materials").upload(fileName, file, { contentType: file.type, upsert: false });
     if (error) { toast({ title: "Upload failed", description: error.message, variant: "destructive" }); setUploading(false); return; }
     const { data: urlData } = supabase.storage.from("materials").getPublicUrl(fileName);
-    await supabase.from("materials").insert({ title: file.name.replace(/\.[^/.]+$/, "").substring(0, 100), category, file_url: urlData.publicUrl, file_type: ext });
+    const { error: insertError } = await supabase.from("materials").insert({ title: file.name.replace(/\.[^/.]+$/, "").substring(0, 100), category, file_url: urlData.publicUrl, file_type: ext });
+    if (insertError) { await supabase.storage.from("materials").remove([fileName]); toast({ title: "Could not save material", description: insertError.message, variant: "destructive" }); setUploading(false); return; }
     toast({ title: "Material uploaded!" });
-    fetchMaterials();
+    await fetchMaterials();
     setUploading(false);
     e.target.value = "";
   };
@@ -795,16 +796,16 @@ const EventsTab = () => {
     let imageUrl: string | null = null;
     if (imageFile) {
       const fileName = `events/${Date.now()}-${imageFile.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
-      const { error } = await supabase.storage.from("gallery").upload(fileName, imageFile);
-      if (!error) {
-        const { data: urlData } = supabase.storage.from("gallery").getPublicUrl(fileName);
-        imageUrl = urlData.publicUrl;
-      }
+      const { error } = await supabase.storage.from("gallery").upload(fileName, imageFile, { contentType: imageFile.type, upsert: false });
+      if (error) { toast({ title: "Event image upload failed", description: error.message, variant: "destructive" }); setSaving(false); return; }
+      const { data: urlData } = supabase.storage.from("gallery").getPublicUrl(fileName);
+      imageUrl = urlData.publicUrl;
     }
-    await supabase.from("events").insert({ title, description: description || null, event_date: date || null, location: location || null, image_url: imageUrl });
+    const { error } = await supabase.from("events").insert({ title, description: description || null, event_date: date || null, location: location || null, image_url: imageUrl });
+    if (error) { toast({ title: "Could not create event", description: error.message, variant: "destructive" }); setSaving(false); return; }
     toast({ title: "Event created!" });
     setTitle(""); setDescription(""); setDate(""); setLocation(""); setImageFile(null);
-    fetchEvents();
+    await fetchEvents();
     setSaving(false);
   };
 
