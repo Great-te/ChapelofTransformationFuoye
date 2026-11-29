@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { MapPin, Phone, Mail, Clock, Facebook, Instagram, Youtube, ExternalLink, Send } from "lucide-react";
+import { MapPin, Mail, Clock, Facebook, Instagram, Youtube, ExternalLink, Send } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useSiteContent } from "@/hooks/use-site-content";
@@ -26,7 +26,7 @@ const Contact = () => {
     if (submitting) return;
     setSubmitting(true);
     try {
-      const { error } = await supabase.functions.invoke("contact-messages", {
+      const { data, error } = await supabase.functions.invoke("contact-messages", {
         body: { action: "submit", ...formData },
       });
       if (error) {
@@ -50,7 +50,6 @@ const Contact = () => {
     { icon: MapPin, title: "Location", details: get("contact", "location", "Phase One, Main Auditorium"), subtitle: get("contact", "location_subtitle", "Federal University Oye Ekiti") },
     { icon: Clock, title: "Service Time", details: firstService ? `${firstService.day} ${firstService.time}` : "Sunday 8:00 AM - 11:30 AM", subtitle: firstService?.description || "All are welcome to join" },
     { icon: Mail, title: "Email", details: get("contact", "email", "greatenterprise05@gmail.com"), subtitle: "Get in touch with us" },
-    { icon: Phone, title: "Phone", details: get("contact", "phone", "08082513103, 08118361206"), subtitle: get("contact", "phone_2", "07041128142") },
   ];
 
   return (
