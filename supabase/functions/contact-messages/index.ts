@@ -101,6 +101,10 @@ Deno.serve(async (request) => {
   });
   const { data: userData, error: authError } = await authClient.auth.getUser(token);
   if (authError || !userData.user) return jsonResponse({ error: "Sign in as an admin" }, 401);
+  const allowedAdminEmails = ["greatmediaenterprise@gmail.com", "okohgreatosebike@gmail.com", "cotfuoye@gmail.com"];
+  if (!allowedAdminEmails.includes((userData.user.email || "").toLowerCase())) {
+    return jsonResponse({ error: "This account is not authorised for Chapel administration" }, 403);
+  }
   const { data: adminRole, error: roleError } = await adminClient.from("user_roles")
     .select("role").eq("user_id", userData.user.id).eq("role", "admin").maybeSingle();
   if (roleError) return jsonResponse({ error: "Could not verify admin access" }, 500);
