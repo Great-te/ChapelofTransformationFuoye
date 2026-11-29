@@ -229,6 +229,10 @@ const LeadershipTab = () => {
   const [description, setDescription] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editPosition, setEditPosition] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const { toast } = useToast();
 
   useEffect(() => { fetchLeaders(); }, []);
@@ -257,10 +261,15 @@ const LeadershipTab = () => {
     setSaving(false);
   };
 
+  const saveLeader = async (id: string) => {
+    const { error } = await supabase.from("leaders").update({ name: editName.trim(), position: editPosition.trim(), description: editDescription.trim() }).eq("id", id);
+    if (error) { toast({ title: "Could not update leader", description: error.message, variant: "destructive" }); return; }
+    setEditingId(null); toast({ title: "Leader updated" }); await fetchLeaders();
+  };
   const deleteLeader = async (id: string) => {
-    await supabase.from("leaders").delete().eq("id", id);
-    toast({ title: "Leader removed" });
-    fetchLeaders();
+    const { error } = await supabase.from("leaders").delete().eq("id", id);
+    if (error) { toast({ title: "Could not remove leader", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Leader removed" }); fetchLeaders();
   };
 
   return (
@@ -291,13 +300,25 @@ const LeadershipTab = () => {
               <div className="flex gap-4">
                 {l.image_url && <img src={l.image_url} alt={l.name} className="w-20 h-20 rounded-lg object-cover" />}
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold">{l.name}</p>
-                  <Badge variant="outline" className="text-xs">{l.position}</Badge>
-                  <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{l.description}</p>
+                  {editingId === l.id ? (
+                    <div className="space-y-2">
+                      <Input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Name" />
+                      <Input value={editPosition} onChange={(e) => setEditPosition(e.target.value)} placeholder="Position" />
+                      <Textarea value={editDescription} onChange={(e) => setEditDescription(e.target.value)} placeholder="Description" />
+                      <div className="flex gap-2"><Button size="sm" onClick={() => saveLeader(l.id)}><Save className="h-3.5 w-3.5 mr-1" />Save</Button><Button size="sm" variant="outline" onClick={() => setEditingId(null)}>Cancel</Button></div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="font-semibold">{l.name}</p>
+                      <Badge variant="outline" className="text-xs">{l.position}</Badge>
+                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{l.description}</p>
+                    </>
+                  )}
                 </div>
-                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0" onClick={() => deleteLeader(l.id)}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                <div className="flex shrink-0">
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingId(l.id); setEditName(l.name); setEditPosition(l.position); setEditDescription(l.description || ""); }}><Pencil className="h-3.5 w-3.5" /></Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteLeader(l.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                </div>
               </div>
             </CardContent>
           </Card>
