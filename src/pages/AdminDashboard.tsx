@@ -529,6 +529,10 @@ const MaterialsTab = () => {
   const [materials, setMaterials] = useState<any[]>([]);
   const [uploading, setUploading] = useState(false);
   const [category, setCategory] = useState<"academic" | "spiritual">("academic");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editCategory, setEditCategory] = useState<"academic" | "spiritual">("academic");
   const { toast } = useToast();
 
   useEffect(() => { fetchMaterials(); }, []);
@@ -553,10 +557,15 @@ const MaterialsTab = () => {
     e.target.value = "";
   };
 
+  const saveMaterial = async (id: string) => {
+    const { error } = await supabase.from("materials").update({ title: editTitle.trim(), description: editDescription.trim() || null, category: editCategory }).eq("id", id);
+    if (error) { toast({ title: "Could not update material", description: error.message, variant: "destructive" }); return; }
+    setEditingId(null); toast({ title: "Material updated" }); await fetchMaterials();
+  };
   const deleteMaterial = async (id: string) => {
-    await supabase.from("materials").delete().eq("id", id);
-    toast({ title: "Material deleted" });
-    fetchMaterials();
+    const { error } = await supabase.from("materials").delete().eq("id", id);
+    if (error) { toast({ title: "Could not delete material", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Material deleted" }); fetchMaterials();
   };
 
   return (
@@ -580,12 +589,12 @@ const MaterialsTab = () => {
         {materials.map((mat) => (
           <Card key={mat.id}>
             <CardContent className="p-3 flex items-center justify-between">
-              <div className="flex items-center gap-3 min-w-0">
-                <Badge variant="outline" className="text-xs">{mat.category}</Badge>
-                <span className="text-sm truncate">{mat.title}</span>
-                <Badge variant="secondary" className="text-xs">{mat.file_type}</Badge>
+              <div className="flex-1 min-w-0">
+                {editingId === mat.id ? (
+                  <div className="space-y-2"><Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Title" /><Textarea value={editDescription} onChange={(e) => setEditDescription(e.target.value)} placeholder="Description" /><div className="flex gap-2"><Button size="sm" variant={editCategory === "academic" ? "default" : "outline"} onClick={() => setEditCategory("academic")}>Academic</Button><Button size="sm" variant={editCategory === "spiritual" ? "default" : "outline"} onClick={() => setEditCategory("spiritual")}>Spiritual</Button></div><div className="flex gap-2"><Button size="sm" onClick={() => saveMaterial(mat.id)}><Save className="h-3.5 w-3.5 mr-1" />Save</Button><Button size="sm" variant="outline" onClick={() => setEditingId(null)}>Cancel</Button></div></div>
+                ) : <div className="flex items-center gap-3 min-w-0"><Badge variant="outline" className="text-xs">{mat.category}</Badge><div className="min-w-0"><span className="text-sm truncate block">{mat.title}</span><span className="text-xs text-muted-foreground">{mat.description}</span></div><Badge variant="secondary" className="text-xs">{mat.file_type}</Badge></div>}
               </div>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0" onClick={() => deleteMaterial(mat.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+              <div className="flex shrink-0"><Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingId(mat.id); setEditTitle(mat.title); setEditDescription(mat.description || ""); setEditCategory(mat.category); }}><Pencil className="h-3.5 w-3.5" /></Button><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteMaterial(mat.id)}><Trash2 className="h-3.5 w-3.5" /></Button></div>
             </CardContent>
           </Card>
         ))}
