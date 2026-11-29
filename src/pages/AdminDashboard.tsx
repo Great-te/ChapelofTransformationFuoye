@@ -10,6 +10,8 @@ import { Trash2, LogOut, Image, FileText, CalendarDays, Upload, Users, MapPin, C
 import { useNavigate } from "react-router-dom";
 import ChapelLoader from "@/components/ui/chapel-loader";
 
+const ALLOWED_ADMIN_EMAILS = ["greatmediaenterprise@gmail.com", "okohgreatosebike@gmail.com", "cotfuoye@gmail.com"];
+
 type TabKey = "site" | "leadership" | "services" | "gallery" | "materials" | "branches" | "socials" | "events" | "contact";
 
 const AdminDashboard = () => {
@@ -41,6 +43,12 @@ const AdminDashboard = () => {
       setAdminAccess(false);
       return;
     }
+    const signedInEmail = (session.user.email || "").toLowerCase();
+    if (!ALLOWED_ADMIN_EMAILS.includes(signedInEmail)) {
+      setAdminAccess(false);
+      void supabase.auth.signOut();
+      return;
+    }
     setAdminAccess(null);
     supabase.from("user_roles").select("role")
       .eq("user_id", session.user.id).eq("role", "admin").maybeSingle()
@@ -52,8 +60,13 @@ const AdminDashboard = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!ALLOWED_ADMIN_EMAILS.includes(normalizedEmail)) {
+      toast({ title: "Login not permitted", description: "Use one of the three authorised administrator email addresses.", variant: "destructive" });
+      return;
+    }
     setAuthLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
     if (error) toast({ title: "Login failed", description: error.message, variant: "destructive" });
     setAuthLoading(false);
   };
@@ -82,7 +95,7 @@ const AdminDashboard = () => {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleLogin} className="space-y-4">
-              <Input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <Input type="email" placeholder="Authorised administrator email" value={email} onChange={(e) => setEmail(e.target.value)} required />
               <Input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
               <Button type="submit" className="w-full" disabled={authLoading}>
                 {authLoading ? <ChapelLoader compact label="" className="mr-2" /> : null}Sign In
