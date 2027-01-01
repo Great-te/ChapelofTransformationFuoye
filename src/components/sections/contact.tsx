@@ -91,55 +91,7 @@ const Contact = () => {
 
               <Card className="shadow-gentle border-0 bg-background">
                 <CardContent className="p-6">
-                  <h4 className="text-lg font-serif font-semibold text-primary mb-4">Follow Us</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {socials.map((s) => {
-                      const Icon = socialIconMap[s.platform] || ExternalLink;
-                      return (
-                        <Button key={s.id} variant="outline" size="sm" asChild className="hover:bg-primary hover:text-primary-foreground transition-divine">
-                          <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={s.platform}><Icon className="h-4 w-4" /></a>
-                        </Button>
-                      );
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-
-          <div className="lg:col-span-2">
-            <Card className="shadow-divine border-0 bg-background">
-              <CardContent className="p-8">
-                <h3 className="text-2xl font-serif font-semibold text-primary mb-6">Send Us a Message</h3>
-                <form onSubmit={handleSubmit} className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <label htmlFor="name" className="block text-sm font-medium text-foreground mb-2">Full Name</label>
-                      <Input id="name" type="text" placeholder="Your full name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} required className="transition-divine" />
-                    </div>
-                    <div>
-                      <label htmlFor="email" className="block text-sm font-medium text-foreground mb-2">Email Address</label>
-                      <Input id="email" type="email" placeholder="your.email@example.com" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} required className="transition-divine" />
-                    </div>
-                  </div>
-                  <div>
-                    <label htmlFor="message" className="block text-sm font-medium text-foreground mb-2">Message</label>
-                    <Textarea id="message" placeholder="How can we help you?" rows={6} value={formData.message} onChange={(e) => setFormData({ ...formData, message: e.target.value })} required className="transition-divine" />
-                  </div>
-                  <Button type="submit" size="lg" disabled={submitting} className="w-full shadow-gentle hover:shadow-divine transition-divine">
-                    <Send className="mr-2 h-4 w-4" />{submitting ? "Sending..." : "Send Message"}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-};
-
-export default Contact;<Card className="shadow-gentle border-0 bg-background"><CardContent className="p-6"><h4 className="text-lg font-serif font-semibold text-primary mb-4">Reach Our Chapel Leaders</h4>
+                  <h4 className="text-lg font-serif font-semibold text-primary mb-4">Reach Our Chapel Leaders</h4>
                   <div className="space-y-4">
                     <div className="flex items-center justify-between gap-3">
                       <div><p className="font-semibold text-foreground">Dr. Idowu Olasupo</p><p className="text-sm text-muted-foreground">Secretary</p><a href="tel:+2348163150395" className="text-sm font-medium text-primary hover:underline">+234 816 315 0395</a></div>
@@ -154,7 +106,7 @@ export default Contact;<Card className="shadow-gentle border-0 bg-background"><C
               </Card>
               <Card className="shadow-gentle border-0 bg-background">
                 <CardContent className="p-6">
-                  
+                  <h4 className="text-lg font-serif font-semibold text-primary mb-4">Follow Us</h4>
                   <div className="flex flex-wrap gap-2">
                     {socials.map((s) => {
                       const Icon = socialIconMap[s.platform] || ExternalLink;
