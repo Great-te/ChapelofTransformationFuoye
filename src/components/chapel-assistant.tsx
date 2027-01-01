@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { Bot, CalendarDays, ChevronDown, MessageCircle, Send, Sparkles, X } from "lucide-react";
+import { Bot, ChevronDown, MessageCircle, Send, Sparkles, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 type Message = { role: "assistant" | "user"; text: string };
