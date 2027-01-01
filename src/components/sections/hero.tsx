@@ -19,6 +19,8 @@ const Hero = () => {
           <img src="/lovable-uploads/cot_logo.png" alt="Chapel of Transformation Logo" className="h-24 w-24 md:h-32 md:w-32 mx-auto mb-2 drop-shadow-lg object-contain" />
         </div>
 
+        <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold tracking-[0.18em] text-white/90 mb-5">2027 · A YEAR OF TRANSFORMATION</div>
+
         <h1 className="text-4xl md:text-6xl lg:text-7xl font-serif font-bold mb-6 leading-tight">
           Welcome to
           <span className="block text-secondary mt-2">Chapel of Transformation</span>
