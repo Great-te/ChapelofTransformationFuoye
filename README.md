@@ -1,8 +1,8 @@
-# Chapel of Transformation, FUOYE
+# Chapel of Transformation, FUOYE — 2027
 
 Official website and companion mobile/desktop app for the Chapel of Transformation at the Federal University Oye-Ekiti (FUOYE).
 
-## Project structure
+## 2027 website experience\n\nThe website includes an interactive Chapel Assistant for common questions about service times, campus locations, joining the fellowship, upcoming events, resources, and contact information. The assistant reads published service, branch, and event information from Supabase where available and directs personal or pastoral requests to the Chapel team. It is an FAQ assistant, not a substitute for pastoral care or a general-purpose AI chatbot.\n\nThe website footer displays the current year automatically.\n\n## Project structure
 
 - Website: React, TypeScript, Vite, Tailwind CSS and Supabase (repository root).
 - Flutter app: `mobile/` (Android, iOS, Windows, macOS and Linux).
