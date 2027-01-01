@@ -10,6 +10,7 @@ import Branches from "@/components/sections/branches";
 import SocialChannels from "@/components/sections/social-channels";
 import Contact from "@/components/sections/contact";
 import Footer from "@/components/sections/footer";
+import ChapelAssistant from "@/components/chapel-assistant";
 
 const Index = () => {
   return (
@@ -28,6 +29,7 @@ const Index = () => {
         <Contact />
       </main>
       <Footer />
+      <ChapelAssistant />
     </div>
   );
 };
