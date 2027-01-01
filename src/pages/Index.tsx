@@ -11,6 +11,7 @@ import SocialChannels from "@/components/sections/social-channels";
 import Contact from "@/components/sections/contact";
 import Footer from "@/components/sections/footer";
 import ChapelAssistant from "@/components/chapel-assistant";
+import CampusExperience from "@/components/sections/campus-experience";
 
 const Index = () => {
   return (
@@ -19,6 +20,7 @@ const Index = () => {
       <main>
         <Hero />
         <About />
+        <CampusExperience />
         <Leadership />
         <Services />
         <Gallery />
