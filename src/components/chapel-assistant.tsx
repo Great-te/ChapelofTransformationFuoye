@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import { Bot, ChevronDown, MessageCircle, Send, Sparkles, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
